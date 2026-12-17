@@ -90,9 +90,9 @@ can see them disagree.
 
 2. Click the button below to add this repository:
 
-   [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=borski&repository=home-assistant-orion-integration&category=integration)
+   [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tonipepperoni77&repository=home-assistant-orion-integration&category=integration)
 
-   Or add it manually: **HACS > Integrations > three-dot menu > Custom repositories**, paste `https://github.com/borski/home-assistant-orion-integration`, category **Integration**.
+   Or add it manually: **HACS > Integrations > three-dot menu > Custom repositories**, paste `https://github.com/tonipepperoni77/home-assistant-orion-integration`, category **Integration**.
 
 3. Search for "Orion Sleep" in HACS and download it.
 
