@@ -114,6 +114,10 @@ DEFAULT_INSIGHTS_DAYS = 7
 DEFAULT_COOLING_MINUTES = 30
 MIN_COOLING_MINUTES = 1
 MAX_COOLING_MINUTES = 240
+# Orion's public API documents 1..120 minutes for thermal relief (`heat` / `cool`).
+MAX_THERMAL_RELIEF_MINUTES = 120
+THERMAL_RELIEF_TYPES: tuple[str, ...] = ("cool", "heat")
+DEFAULT_THERMAL_RELIEF_TYPE = "cool"
 
 # Bounds for the per-side Rapid Cool Duration slider. Deliberately narrower
 # than the service, which still accepts 1 to 240. The app's own picker reads

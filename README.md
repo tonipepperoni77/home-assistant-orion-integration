@@ -161,6 +161,8 @@ This changes friendly names only. Entity IDs, unique IDs, history, statistics, a
 | Service | Target | Description |
 |---|---|---|
 | `orion_sleep.override_schedule` | a `time` entity | Change tonight only. Accepts any mix of bedtime, wake time, four temperature offsets, and four flags. Leaves the stored weekday schedule alone. |
+| `orion_sleep.start_thermal_relief` | a `climate` entity | Start thermal relief on that side at full heat (`type: heat`, 45 °C) or full cooling (`type: cool`, 10 °C). `duration_minutes` defaults to 30 (1 to 120). |
+| `orion_sleep.cancel_thermal_relief` | a `climate` entity | Cancel active thermal relief (heat or cool) early and restore the setpoint and power state it interrupted. |
 | `orion_sleep.start_cooling` | a `climate` entity | Start rapid cooling on that side. `duration_minutes` defaults to 30. |
 | `orion_sleep.stop_cooling` | a `climate` entity | Cancel cooling early. The bed restores the setpoint it interrupted. |
 | `orion_sleep.list_sleep_sessions` | any of that person's insight sensors | List recent sessions with their IDs, newest first. Read-only. Returns response data. |
@@ -347,8 +349,9 @@ The minute sensors use `measurement`, deliberately. A cumulative state class wou
 
 | Entity | Platform | Description |
 |---|---|---|
-| `<person>` Rapid Cool | Switch | Hot flash relief on that side. On starts a window, off cancels it and restores the previous setpoint. Reports the window it will use as a `duration_minutes` attribute. |
-| `<person>` Rapid Cool Duration | Number | How long that side cools for, 5 to 120 minutes. A local preference, not device state, so it survives restarts. The `start_cooling` service still takes anything from 1 to 240. |
+| `<person>` Rapid Cool | Switch | Hot flash relief (full cooling, 10 °C) on that side. On starts a window, off cancels it and restores the previous setpoint. Reports the window it will use as a `duration_minutes` attribute. |
+| `<person>` Rapid Heat | Switch | Full-heat thermal relief (45 °C) on that side. On starts a heat window using the duration slider, off cancels it and restores the previous setpoint. |
+| `<person>` Rapid Cool Duration | Number | How long that side's Rapid Cool / Rapid Heat switches run for, 5 to 120 minutes. A local preference, not device state, so it survives restarts. The `start_cooling` service still takes anything from 1 to 240. |
 | `<person>` Cooling Ends | Sensor | Timestamp, so Home Assistant renders a countdown that ticks on its own. |
 | `<zone>` Cooling | Binary sensor | Active only when the end time is in the future, which is the app's own test. |
 | Power | Switch | All zones on or off. |

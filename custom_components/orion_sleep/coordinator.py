@@ -1900,8 +1900,20 @@ class OrionDataUpdateCoordinator(DataUpdateCoordinator[dict]):
         return ends if ends > dt_util.utcnow() else None
 
     def thermal_relief_active(self, device_id: str, zone_id: str) -> bool:
-        """Whether hot flash relief is currently running on this zone."""
+        """Whether thermal relief (heat or cool) is currently running on this zone."""
         return self.thermal_relief_until(device_id, zone_id) is not None
+
+    def thermal_relief_type(self, device_id: str, zone_id: str) -> str | None:
+        """Active thermal relief mode ('cool' or 'heat'), or None when inactive."""
+        if not self.thermal_relief_active(device_id, zone_id):
+            return None
+        relief = self.zone_thermal_relief(device_id, zone_id)
+        if not isinstance(relief, dict):
+            return None
+        value = relief.get("type")
+        if isinstance(value, str) and value.strip():
+            return value.strip().lower()
+        return None
 
     def rapid_cool_duration(self, zone_id: str) -> int:
         """Minutes of cooling to request for this zone.

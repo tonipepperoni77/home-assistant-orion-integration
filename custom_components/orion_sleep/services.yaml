@@ -91,6 +91,41 @@ stop_cooling:
       integration: orion_sleep
       domain: climate
 
+start_thermal_relief:
+  target:
+    entity:
+      integration: orion_sleep
+      domain: climate
+  fields:
+    type:
+      required: false
+      default: cool
+      example: heat
+      selector:
+        select:
+          options:
+            - value: cool
+              label: Cool (full cooling, 10 °C / 50 °F)
+            - value: heat
+              label: Heat (full heat, 45 °C / 113 °F)
+    duration_minutes:
+      required: false
+      default: 30
+      example: 30
+      selector:
+        number:
+          min: 1
+          max: 120
+          step: 1
+          unit_of_measurement: min
+          mode: box
+
+cancel_thermal_relief:
+  target:
+    entity:
+      integration: orion_sleep
+      domain: climate
+
 list_sleep_sessions:
   target:
     entity:

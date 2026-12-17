@@ -364,6 +364,10 @@
         }
       }
     },
+    "cancel_thermal_relief": {
+      "name": "Cancel thermal relief",
+      "description": "End active thermal relief (heat or cool) early on one or more sides of the bed. Each zone returns to the temperature and power state it saved when relief began."
+    },
     "confirm_sleep_session": {
       "name": "Confirm sleep session",
       "description": "Tell the bed who a session belongs to when it asks. Target one of a person's sleep sensors to say whose session you mean.",
@@ -576,6 +580,20 @@
         "duration_minutes": {
           "name": "Duration",
           "description": "How long to keep cooling, in minutes."
+        }
+      }
+    },
+    "start_thermal_relief": {
+      "name": "Start thermal relief",
+      "description": "Run one or more sides of the bed at full heat (45 °C) or full cooling (10 °C) for a set time, then restore the previous temperature and power state.",
+      "fields": {
+        "type": {
+          "name": "Mode",
+          "description": "Whether to run full cooling or full heating."
+        },
+        "duration_minutes": {
+          "name": "Duration",
+          "description": "How long thermal relief runs, in minutes (1 to 120)."
         }
       }
     },

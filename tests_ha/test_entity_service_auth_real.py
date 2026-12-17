@@ -39,14 +39,16 @@ _COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "orion_
 # household member, listed here so the completeness guard below can tell
 # "considered and allowed" apart from "nobody thought about it".
 #
-# `start_cooling` and `stop_cooling` are per-zone hot flash relief on the
-# climate platform. They change a temperature for a few minutes and nothing
-# else, which is the same authority the climate entity itself already hands
-# to anyone who can see it. Gating them would mean a non-admin can set the
-# bed to 45 degrees through `climate.set_temperature` but cannot cool it
-# down. That reasoning now also lives at the registration in `climate.py`,
-# which passes `admin=False` explicitly rather than using the raw platform
-# method, so a reader there sees the decision without coming here.
+# `start_cooling`, `stop_cooling`, `start_thermal_relief`, and
+# `cancel_thermal_relief` are per-zone thermal relief (full heat or full
+# cooling) on the climate platform. They change a temperature for a few
+# minutes and nothing else, which is the same authority the climate entity
+# itself already hands to anyone who can see it. Gating them would mean a
+# non-admin can set the bed to 45 degrees through `climate.set_temperature`
+# but cannot trigger or cancel relief. That reasoning now also lives at the
+# registration in `climate.py`, which passes `admin=False` explicitly rather
+# than using the raw platform method, so a reader there sees the decision
+# without coming here.
 #
 # `override_schedule` is here because the schedule entities it competes
 # with are POLICY_CONTROL-governed and strictly more destructive. It
@@ -60,7 +62,13 @@ _COMPONENT = Path(__file__).resolve().parents[1] / "custom_components" / "orion_
 # `test_schedule_authorization_posture_real.py` pins the whole posture so
 # it cannot be flipped back one file at a time.
 _INTENTIONALLY_UNGATED = frozenset(
-    {"start_cooling", "stop_cooling", "override_schedule"}
+    {
+        "start_cooling",
+        "stop_cooling",
+        "start_thermal_relief",
+        "cancel_thermal_relief",
+        "override_schedule",
+    }
 )
 
 # Registered in `__init__.py` against the domain rather than a platform,

@@ -340,8 +340,14 @@ class OrionThermalReliefBinarySensor(OrionBaseEntity, BinarySensorEntity):
         super().__init__(coordinator, device_id)
         self._zone_id = zone_id
         self._attr_unique_id = f"{device_id}_{zone_id}_thermal_relief"
-        self._attr_icon = "mdi:snowflake-thermometer"
         self._attr_name = f"{coordinator.zone_label(device_id, zone_id)} Cooling"
+
+    @property
+    def icon(self) -> str:
+        """Show fire when heating relief is active, snowflake otherwise."""
+        if self.coordinator.thermal_relief_type(self._device_id, self._zone_id) == "heat":
+            return "mdi:fire"
+        return "mdi:snowflake-thermometer"
 
     @property
     def is_on(self) -> bool:

@@ -39,8 +39,11 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import helpers
 from .const import (
     DEFAULT_COOLING_MINUTES,
+    DEFAULT_THERMAL_RELIEF_TYPE,
     MAX_COOLING_MINUTES,
+    MAX_THERMAL_RELIEF_MINUTES,
     MIN_COOLING_MINUTES,
+    THERMAL_RELIEF_TYPES,
 )
 from .coordinator import OrionDataUpdateCoordinator
 from .entity import OrionBaseEntity
@@ -50,6 +53,8 @@ _LOGGER = logging.getLogger(__name__)
 
 SERVICE_START_COOLING = "start_cooling"
 SERVICE_STOP_COOLING = "stop_cooling"
+SERVICE_START_THERMAL_RELIEF = "start_thermal_relief"
+SERVICE_CANCEL_THERMAL_RELIEF = "cancel_thermal_relief"
 
 # Only "standby" has ever been captured on the wire. The heating/cooling
 # spellings are guesses from the field name, so they are listed here but
@@ -135,6 +140,28 @@ async def async_setup_entry(
         SERVICE_STOP_COOLING,
         {},
         "async_stop_cooling",
+        admin=False,
+    )
+    helpers.async_register_entity_service(
+        platform,
+        SERVICE_START_THERMAL_RELIEF,
+        {
+            vol.Optional("type", default=DEFAULT_THERMAL_RELIEF_TYPE): vol.In(
+                THERMAL_RELIEF_TYPES
+            ),
+            vol.Optional("duration_minutes", default=DEFAULT_COOLING_MINUTES): vol.All(
+                cv.positive_int,
+                vol.Range(min=MIN_COOLING_MINUTES, max=MAX_THERMAL_RELIEF_MINUTES),
+            ),
+        },
+        "async_start_thermal_relief",
+        admin=False,
+    )
+    helpers.async_register_entity_service(
+        platform,
+        SERVICE_CANCEL_THERMAL_RELIEF,
+        {},
+        "async_cancel_thermal_relief",
         admin=False,
     )
 
@@ -309,6 +336,41 @@ class OrionZoneClimateEntity(OrionBaseEntity, ClimateEntity):
         """
         return
 
+    async def async_start_thermal_relief(
+        self,
+        type: str = DEFAULT_THERMAL_RELIEF_TYPE,
+        duration_minutes: int = DEFAULT_COOLING_MINUTES,
+    ) -> None:
+        """Start thermal relief (full heat or full cooling) on this zone.
+
+        Overrides the schedule with maximum heating (45 °C) or maximum cooling
+        (10 °C) for the requested window, then restores what the zone was doing.
+        Starting relief while relief is already running restarts the timer with
+        the new mode and duration while keeping the original restore point.
+        """
+        async with orion_call("start thermal relief"):
+            await self.coordinator.api_client.start_thermal_relief(
+                self._serial(),
+                [self._zone_id],
+                duration_minutes,
+                relief_type=type,
+            )
+
+        await self.coordinator.async_request_refresh()
+
+    async def async_cancel_thermal_relief(self) -> None:
+        """End active thermal relief (heat or cool) early on this zone.
+
+        The device restores the `previous_temp` and `previous_on` it stashed
+        when relief started. Safe to call when nothing is running.
+        """
+        async with orion_call("cancel thermal relief"):
+            await self.coordinator.api_client.cancel_thermal_relief(
+                self._serial(), [self._zone_id]
+            )
+
+        await self.coordinator.async_request_refresh()
+
     async def async_start_cooling(self, duration_minutes: int) -> None:
         """Start hot flash relief on this zone only.
 
@@ -327,7 +389,7 @@ class OrionZoneClimateEntity(OrionBaseEntity, ClimateEntity):
         # reader copies it to a fifth call site believing it does something.
         async with orion_call("start rapid cooling"):
             await self.coordinator.api_client.start_thermal_relief(
-                self._serial(), [self._zone_id], duration_minutes
+                self._serial(), [self._zone_id], duration_minutes, relief_type="cool"
             )
 
         await self.coordinator.async_request_refresh()

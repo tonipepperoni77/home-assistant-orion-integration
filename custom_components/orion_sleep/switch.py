@@ -70,6 +70,7 @@ async def async_setup_entry(
         entities.append(OrionQuietModeSwitch(coordinator, device_id))
         for zone_id in coordinator.device_zone_ids(device_id):
             entities.append(OrionRapidCoolSwitch(coordinator, device_id, zone_id))
+            entities.append(OrionRapidHeatSwitch(coordinator, device_id, zone_id))
 
     async_add_entities(entities)
 
@@ -280,28 +281,23 @@ class OrionQuietModeSwitch(OrionLiveSettingMixin, OrionBaseEntity, SwitchEntity)
         await self._async_write_live_setting(False, self._reported_state())
 
 
-class OrionRapidCoolSwitch(OrionBaseEntity, SwitchEntity):
-    """One person's rapid cooling, as a toggle.
+class _OrionThermalReliefSwitch(OrionBaseEntity, SwitchEntity):
+    """Base toggle for one person's rapid cooling or rapid heating relief.
 
-    The app calls this Hot Flash Relief: it pauses the schedule and drives
-    that side to maximum cooling for a fixed window, then restores the
-    previous setpoint on its own.
+    Thermal relief overrides the schedule with full cooling (10 °C) or full
+    heating (45 °C) for a fixed window, then restores the previous setpoint
+    and power state on its own.
 
     A switch rather than a pair of buttons because the bed tracks this
-    server-side. `zones[].thermal_relief` carries `end_time`,
-    `previous_temp` and `previous_on`, and the app's own settings copy
-    says an active countdown stays visible even when the feature is
-    hidden. So there is real state to reflect, and turning the switch off
-    is a genuine cancel rather than a second fire-and-forget button.
-
-    Confidence: MEASURED 2026-07-27. Toggled on and back off against a
-    live bed. The side cooled, `thermal_relief` populated, and the
-    cancel restored the previous setpoint without intervention.
-    Originally read out of the Orion Android v2.4.1 bytecode, start at
-    decompiled line 938590 and cancel at 938680.
+    server-side (`zones[].thermal_relief` carries `type`, `end_time`,
+    `previous_temp`, and `previous_on`), so turning the switch off is a
+    genuine cancel rather than a fire-and-forget button.
     """
 
-    _attr_icon = "mdi:snowflake"
+    _relief_type: str
+    _key_suffix: str
+    _label: str
+    _action_label: str
 
     def __init__(
         self,
@@ -311,21 +307,29 @@ class OrionRapidCoolSwitch(OrionBaseEntity, SwitchEntity):
     ) -> None:
         super().__init__(coordinator, device_id)
         self._zone_id = zone_id
-        self._attr_unique_id = f"{device_id}_{zone_id}_rapid_cool"
+        self._attr_unique_id = f"{device_id}_{zone_id}_{self._key_suffix}"
         self._attr_name = (
-            f"{coordinator.zone_label(device_id, zone_id)} Rapid Cool"
+            f"{coordinator.zone_label(device_id, zone_id)} {self._label}"
         )
 
     @property
     def is_on(self) -> bool:
-        """True while the server reports an unexpired cooling window."""
-        return self.coordinator.thermal_relief_active(self._device_id, self._zone_id)
+        """True while the server reports an unexpired relief window of this type."""
+        if not self.coordinator.thermal_relief_active(self._device_id, self._zone_id):
+            return False
+        active_type = self.coordinator.thermal_relief_type(
+            self._device_id, self._zone_id
+        )
+        if active_type is None:
+            # Older/partial payloads that omit `type` default to cooling.
+            return self._relief_type == "cool"
+        return active_type == self._relief_type
 
     @property
     def extra_state_attributes(self) -> dict | None:
         """Expose the window it will request, when it ends, what it restores.
 
-        `duration_minutes` is reported whether or not cooling is running,
+        `duration_minutes` is reported whether or not relief is running,
         because it is the answer to "what happens if I flip this", which
         is worth knowing before flipping it rather than after.
         """
@@ -346,24 +350,58 @@ class OrionRapidCoolSwitch(OrionBaseEntity, SwitchEntity):
         return attrs
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        """Start cooling this side for the window chosen on its slider."""
+        """Start thermal relief on this side for the window chosen on its slider."""
         minutes = self.coordinator.rapid_cool_duration(self._zone_id)
         # No `except ValueError` around this. `errors.orion_call` already
         # catches `ValueError` and re-raises it as `HomeAssistantError`, so
         # an outer handler here can never run.
-        async with orion_call("start rapid cooling"):
+        async with orion_call(f"start {self._action_label}"):
             await self.coordinator.api_client.start_thermal_relief(
-                self._serial(), [self._zone_id], minutes
+                self._serial(),
+                [self._zone_id],
+                minutes,
+                relief_type=self._relief_type,
             )
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        """Cancel cooling on this side and restore the previous setpoint."""
-        async with orion_call("stop rapid cooling"):
+        """Cancel thermal relief on this side and restore the previous setpoint."""
+        async with orion_call(f"stop {self._action_label}"):
             await self.coordinator.api_client.cancel_thermal_relief(
                 self._serial(), [self._zone_id]
             )
         await self.coordinator.async_request_refresh()
+
+
+class OrionRapidCoolSwitch(_OrionThermalReliefSwitch):
+    """One person's rapid cooling (full cool, 10 °C), as a toggle.
+
+    Confidence: MEASURED 2026-07-27. Toggled on and back off against a
+    live bed. The side cooled, `thermal_relief` populated, and the
+    cancel restored the previous setpoint without intervention.
+    """
+
+    _attr_icon = "mdi:snowflake"
+    _relief_type = "cool"
+    _key_suffix = "rapid_cool"
+    _label = "Rapid Cool"
+    _action_label = "rapid cooling"
+
+
+class OrionRapidHeatSwitch(_OrionThermalReliefSwitch):
+    """One person's rapid heating (full heat, 45 °C), as a toggle.
+
+    Uses the same thermal-relief start/cancel routes with `type: "heat"`,
+    as documented in the Orion API reference (`start-thermal-relief`).
+    Turning this on while Rapid Cool is active restarts relief in heat mode;
+    turning it off cancels relief and restores the prior setpoint/power state.
+    """
+
+    _attr_icon = "mdi:fire"
+    _relief_type = "heat"
+    _key_suffix = "rapid_heat"
+    _label = "Rapid Heat"
+    _action_label = "rapid heating"
 
 
 class OrionScheduleFlagSwitch(OrionBaseEntity, SwitchEntity):
